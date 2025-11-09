@@ -1,0 +1,431 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © EagleTrader25252
+
+//@version=6
+
+indicator("⚡PKS⚡Power Key LEVEL ", overlay=true, behind_chart=false,max_bars_back = 1000)
+//discord alret
+// === User Input for Timeframe ===
+htfd = input.timeframe("240", "showing chart")  // default 4H
+
+// === Variables ===
+
+string PRE_candleType = na
+string first_candleType = na
+var bool POWER_BUY_CR =false
+var bool POWER_SELL_CR =false
+var bool Sweep=false
+var box[] bullish_boxes = array.new_box()
+var box[] bearish_boxes = array.new_box()
+var float open_htf=na
+var float high_htf=na
+var float low_htf=na 
+var float close_htf=na
+bool showing =htfd==timeframe.period
+var bool taken=false
+var indexvalue=0
+var pre_indexvalue=0
+var dayCandleOpen=false
+
+// === Draw lines on chart ===
+var line highLine = na
+var line lowLine  = na
+var line todayhigh = na
+var line todaylow  = na
+var string daliyBias =na
+var bool dayhigh=false
+var bool daylow=false
+
+var float h4_close=na
+var float h4_open=na
+var float h4_high=na
+var float h4_low=na
+var bool DayBuySidePowerMove=false
+var bool DaySellSidePowerMove=false
+
+
+
+
+bull_color = input.color(color.new(color.green, 80), "Bullish Zone Color")
+bear_color = input.color(color.new(#ff0000, 80), "Bearish Zone Color")
+// === Convert UTC to IST ===
+istOffset = 5.5 * 60 * 60 * 1000  // 5h30m in ms
+t = time + istOffset
+t_str = str.format("{0,time,H:mm:ss}", t)
+d_str = str.format("{0,date,dd-MM-yyyy}", t)
+
+// === Auto Detect Timeframe Display ===
+tf_display = timeframe.period
+tf_display := tf_display == "1" ? "1M" :
+     tf_display == "3" ? "3M" :
+     tf_display == "5" ? "5M" :
+     tf_display == "15" ? "15M" :
+     tf_display == "60" ? "1H" :
+     tf_display == "240" ? "4H" :
+     tf_display == "D" ? "1D" :
+     tf_display == "W" ? "1W" :
+     tf_display == "M" ? "1M" : str.upper(tf_display)
+
+// === Draw Zones ===
+[d_open, d_high, d_low, d_close] = request.security(syminfo.tickerid, "D", [open, high, low, close])
+//daliyBias
+if timeframe.change("D")
+    daylow:=false
+    dayhigh:=false
+    daliyBias:="neture"
+
+
+    //Bullish
+    if(d_high[2]<d_close )
+        daliyBias:="bullish"
+    if(d_low[2]>d_close)
+        daliyBias:="bearish"      
+
+
+
+
+get_htf(ltf) =>ltf == "240" ? "D" :  ltf == "60" ? "240" : ltf == "15"? "60" : ltf == "5"? "15" : ltf == "1"? "5" :  "240"        
+
+htf=get_htf(timeframe.period)
+
+isNewHtfOpen = timeframe.change(htf)
+if (isNewHtfOpen)
+    POWER_BUY_CR:=false
+    POWER_SELL_CR:=false
+    Sweep:=false
+    [o4, h4, l4, c4] = request.security(syminfo.tickerid, htf, [open[1], high[1], low[1], close[1]])
+    open_htf:=o4
+    close_htf:=c4
+    high_htf:=h4
+    low_htf:=l4
+    taken:=false
+    pre_indexvalue:=indexvalue
+    indexvalue:=bar_index
+    line.delete(highLine)
+    line.delete(lowLine)
+   // highLine := line.new(pre_indexvalue, high_htf, bar_index + 1, high_htf, color=color.new(color.green, 0), width=2, style=line.style_dotted)
+    //lowLine  := line.new(pre_indexvalue, low_htf, bar_index + 1, low_htf, color=color.new(color.red, 0), width=2 ,style=line.style_dotted)
+
+
+  //  highLine := line.new(pre_indexvalue, high_htf, bar_index + 1, high_htf, color=color.new(color.green, 0), width=2, style=line.style_dotted)
+   // lowLine  := line.new(pre_indexvalue, low_htf, bar_index + 1, low_htf, color=color.new(color.red, 0), width=2 ,style=line.style_dotted)
+
+
+
+
+
+
+
+// === Detect second Candle ===
+PRE_candleType := close_htf> open_htf ? "bullish" : "bearish"
+
+
+    
+plotshape(isNewHtfOpen and showing, title="POWER_SELL_CR", style=shape.cross, location=location.abovebar, color=color.new(#7700ff, 0))
+//power_buy_CR
+if (not Sweep and not isNewHtfOpen and PRE_candleType=="bullish")
+    if high_htf<high[1] and not taken
+        taken:=true
+    POWER_SELL_CR:=  taken and  high_htf>close[1] and open[1]>close[1]
+
+
+if (not Sweep and not isNewHtfOpen and PRE_candleType=="bearish")
+    if not taken and low_htf>low[1]
+        taken:=true
+    POWER_BUY_CR:= taken and low_htf<close[1]   and open[1]<close[1]// this place
+                                                                             //____________________
+
+
+// //power_buy_CR buy
+// if (not Sweep and not isNewHtfOpen and PRE_candleType=="bullish")
+//     if not taken and low_htf>low[1]
+//         taken:=true
+//     POWER_BUY_CR:= taken and low_htf<close[1]   and open[1]<close[1]// this place
+
+
+
+// if (not Sweep and not isNewHtfOpen and PRE_candleType=="bearish")
+
+//                                                                              //____________________
+//     if high_htf<high[1] and not taken
+//         taken:=true
+//     POWER_SELL_CR:=  taken and  high_htf>close[1] and open[1]>close[1]
+
+
+
+plotshape(not Sweep and POWER_BUY_CR and showing, title="POWER_BUY_CR", style=shape.square, location=location.belowbar, color=color.new(color.lime, 0))
+plotshape(not Sweep and POWER_SELL_CR and showing, title="POWER_SELL_CR", style=shape.square, location=location.abovebar, color=color.new(color.red, 0))
+
+
+
+
+ltf = get_htf(htf)  // automatically get LTF based on current TF
+//4h candle is power Sweep
+[open_ltf, high_ltf, low_ltf, close_ltf] = request.security(syminfo.tickerid, ltf, [open, high, low, close])
+
+
+//buy imbalace 
+if (low_ltf[1]>high_ltf[3]) and open_ltf[2]<close_ltf[2]
+    b = box.new(left=bar_index[2], top=low_ltf[1], right=bar_index, bottom=high[3], bgcolor=bull_color, border_color=na)
+    array.push(bullish_boxes, b)
+
+
+//sell irl
+if (high_ltf[1]<low_ltf[3]) and  open_ltf[2]>close_ltf[2]
+    b = box.new(left=bar_index[2], top=low_ltf[3], right=bar_index+1, bottom=high[1], bgcolor=bear_color, border_color=na)
+    array.push(bearish_boxes, b)
+
+
+// // === 📊 DEBUG PANEL (Top Right Live Status) ===
+// var table statusTable = table.new(position.top_right, 1, 4, bgcolor=color.new(color.black, 80), border_width=1)
+
+// // Convert bools to readable text + color
+// buy_txt = POWER_BUY_CR ? "TRUE ✅" : "FALSE ❌"
+// sell_txt = POWER_SELL_CR ? "TRUE ✅" : "FALSE ❌"
+// sweep_txt = Sweep ? "TRUE ✅" : "FALSE ❌"
+// taken_txt=taken ? "TRUE ✅" : "FALSE ❌"
+
+
+
+
+// table.cell(statusTable, 0, 0, "TAKEM " + taken_txt, text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+// table.cell(statusTable, 0, 1, "BUY_CR: " + buy_txt, text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+// table.cell(statusTable, 0, 2, "SELL_CR: " + sell_txt, text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+// table.cell(statusTable, 0, 3, "SWEEP: " + sweep_txt, text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+
+
+    
+// // === Display values for debugging / checking ===
+// var table debug_table = table.new(position.bottom_right, 3, 5, bgcolor=color.new(#000000, 0))
+// var int excute=0
+// excute:=excute+1
+
+// table.cell(debug_table, 0, 0, "Condition", text_color=color.yellow)
+// table.cell(debug_table, 1, 0, "Value", text_color=color.yellow)
+    
+// table.cell(debug_table, 0, 1, "PRE_HIGH", text_color=color.rgb(255, 255, 255))
+// table.cell(debug_table, 1, 1, str.tostring(high_htf ),text_color=color.rgb(255, 255, 255))
+
+// table.cell(debug_table, 0, 2, "PRE_LOW", text_color=color.rgb(255, 255, 255))
+// table.cell(debug_table, 1, 2, str.tostring(low_htf), text_color=color.rgb(255, 255, 255))
+
+// table.cell(debug_table, 0, 3, "PRE_1H-high", text_color=color.rgb(255, 255, 255))
+// table.cell(debug_table, 1, 3, str.tostring(high[1]), text_color=color.rgb(255, 255, 255))
+
+// table.cell(debug_table, 0, 4, "PRE_1H_low", text_color=color.rgb(255, 255, 255))
+// table.cell(debug_table, 1, 4, str.tostring(low[1]), text_color=color.rgb(255, 255, 255))
+
+//     // Show condition results
+// table.cell(debug_table, 2, 1, "SELL_CR: " + str.tostring(POWER_SELL_CR), text_color=color.rgb(255, 255, 255))
+// table.cell(debug_table, 2, 2, "BUY_CR: " + str.tostring(POWER_BUY_CR), text_color=color.rgb(255, 255, 255))
+// table.cell(debug_table, 2, 3, "EXCUTE: " + str.tostring(not isNewHtfOpen), text_color=color.rgb(255, 255, 255))
+// table.cell(debug_table, 2, 4, "PRE 1H close: " + str.tostring(close[1]), text_color=color.rgb(255, 255, 255))
+
+// //drawin
+
+   
+
+//4H SWEEP TO DAY HIGH OR low
+
+
+
+
+if timeframe.change("240")
+   
+    line.delete(todayhigh)
+    line.delete(todaylow)
+//4h candle open
+    [h4_o, h4_hi, h4_l, h4_c,intex] = request.security(syminfo.tickerid, "240", [open, high, low, close,bar_index])
+    h4_close:=h4_c
+    h4_high:=h4_hi
+    h4_open:=h4_o
+    h4_low:=h4_l
+
+
+if (daliyBias=="neture" or daliyBias=="bullish") and not daylow
+    if(h4_low[2]> h4_low[1] and h4_low[2]< h4_close[1] and h4_open[1]<h4_close[1] )
+
+        daylow:=true
+        todaylow  := line.new(bar_index[1], h4_low[1], bar_index[2] + 5, h4_low[1], color=color.new(#a200ff, 0), width=2 ,style=line.style_dotted)
+      //  label.new(bar_index[2] + 2, h4_low[1], "Day Low",style=label.style_label_center,textcolor=color.rgb(255, 255, 255),   size=size.small)
+
+      //day low finding
+
+if daliyBias=="neture" or daliyBias=="bearish" and not dayhigh
+    if(h4_high[2]< h4_high[1] and h4_high[2]> h4_close[1] and h4_open[1]>h4_close[1] )
+      //day low finding
+        dayhigh:=true
+        todaylow  := line.new(bar_index[1], h4_high[1], bar_index[2] + 5, h4_high[1], color=color.new(#a200ff, 0), width=2 ,style=line.style_dotted)
+       // label.new(bar_index[2] + 2, h4_high[1], "Day High",style=label.style_label_center,textcolor=color.rgb(255, 255, 255),size=size.small)
+
+
+
+///morning 6:30 1h setup
+
+
+
+
+// // === 📊 DEBUG PANEL (Top Right Live Status) ===
+// var table daystatus = table.new(position.bottom_left, 1, 4, bgcolor=color.new(color.black, 80), border_width=1)
+
+// // Convert bools to readable text + color
+
+
+// table.cell(daystatus, 0, 0, "DALIYBIAS " +str.tostring(daliyBias), text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+// table.cell(daystatus, 0, 1, "TODAY HIGH: " + str.tostring(dayhigh), text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+// table.cell(daystatus, 0, 2, "TODAY LOW: " + str.tostring(daylow), text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+// table.cell(daystatus, 0, 3, "SWEEP: " + sweep_txt, text_color=color.white, bgcolor=color(color.rgb(243, 33, 33)))
+// // // === Telegram Alerts ===
+
+
+//4h
+
+
+
+// day powermove setup finding
+if timeframe.change("D")
+
+    DayBuySidePowerMove:=false
+    DaySellSidePowerMove:=false
+        // === Detect First Candle ===
+    first_candle_body = math.abs(d_close[2] - d_open[2])
+    first_candle_total = math.abs(d_high[2] - d_low[2])
+    first_candle_50 = first_candle_body < (first_candle_total / 2)
+    // === Detect First Candle ===
+
+
+    if first_candle_50
+        second_candleType = d_close[1] > d_open[1] ? "bullish" : "bearish"
+        second_candle_body= math.abs(d_close[1] - d_open[1])
+        second_candle_total= math.abs(d_high[1] - d_low[1])
+        second_candle_IB = second_candle_body > (second_candle_total / 2)
+
+    // === Power Move Logic ===
+        DayBuySidePowerMove := first_candle_50 and second_candle_IB and second_candleType == "bullish"
+        DaySellSidePowerMove := first_candle_50 and second_candle_IB and second_candleType == "bearish"
+
+
+// === ⚡ PKS DAY STATUS BOX (Top Right) ===
+var table dayStatus = table.new(position.top_right, 1, 3, bgcolor=color.new(color.black, 80), border_width=1)
+
+// Detect Power Move Type
+string dayPowerMove = "NONE"
+color powerColor = color.new(color.white, 0)
+if DayBuySidePowerMove
+    dayPowerMove := "BUY SIDE 💚"
+    powerColor := color.new(color.lime, 0)
+else if DaySellSidePowerMove
+    dayPowerMove := "SELL SIDE ❤️"
+    powerColor := color.new(color.red, 0)
+
+// Detect Today Status
+string todayStatus = "NONE"
+color todayColor = color.new(color.white, 0)
+if daylow
+    todayStatus := "DAY LOW CREATED 💚"
+    todayColor := color.new(color.lime, 0)
+else if dayhigh
+    todayStatus := "DAY HIGH CREATED ❤️"
+    todayColor := color.new(color.red, 0)
+
+// === Update Table Content ===
+table.cell(dayStatus, 0, 0, "⚡ PKS DAY STATUS ⚡", text_color=color.white, bgcolor=color.new(color.silver, 40),text_font_family = font.family_monospace)
+table.cell(dayStatus, 0, 1, "DAY POWER MOVE :  " + dayPowerMove, text_color=powerColor,text_size = 11,text_font_family = font.family_monospace)
+table.cell(dayStatus, 0, 2, "TODAY STATUS :     " + todayStatus, text_color=todayColor,text_size = 11,text_font_family = font.family_monospace)
+//day power move setup alret
+
+if DayBuySidePowerMove and timeframe.change("D")
+    message = "🚀 DAY BUY POWER MOVE 💚\\n50% candle + IB Candle\\n" +
+              "✨ 10:30AM 4H SWEEP SETUP OR 1H BUYSIDE IRL POWERFULL\\n" +
+              "📊 PAIR: " + syminfo.ticker + "\\n" +
+              "📅 DATE: " + d_str + "\\n" +
+              "💎 #daypowermove #IRLtoERL" +
+              "nOXX-XX-XX-XX-XX-XX-XX-XX-XX-XX-\\n\\n\\n"
+
+
+
+    alert('{"username":"PKS Power Move Bot","content":"' + message + '"}',freq=alert.freq_once_per_bar_close)
+// // === Telegram Alerts ===
+
+if DaySellSidePowerMove and  timeframe.change("D")
+    message = "🚀 SELLSIDE MARKET ❤️\\n50% candle + IB Candle\\n" +
+              "✨ 10:30AM 4H SWEEP TO TODAY high CEATE \\n 1HOR 15M IRL TO ERL\\n" +
+              "📊 PAIR: " + syminfo.ticker + "\\n" +
+              "📅 DATE: " + d_str + "\\n" +
+              "💎 #daypowermove #IRLtoERL" +
+              "nOXX-XX-XX-XX-XX-XX-XX-XX-XX-XX-\\n\\n\\n"
+
+
+    alert('{"username":"PKS Power Move Bot","content":"' + message + '"}',freq=alert.freq_once_per_bar_close)
+
+
+
+
+
+
+
+if daylow
+    message = "🚀 BUYSIDE MARKET 💚\\n" +
+              "✨ 4H SWEEP TO TODAY LOW CEATE \\n 1HOR 15M IRL TO ERL\\n" +
+              "📊 PAIR: " + syminfo.ticker + "\\n" +
+              "⏰ TIMEFRAME: 4H\\n" +
+              "🕒 TIME: " + t_str + "\\n" +
+              "📅 DATE: " + d_str + "\\n" +
+              "💎 #todayhighorlowcreated #IRLtoERL" +
+              "nOXX-XX-XX-XX-XX-XX-XX-XX-XX-XX-\\n\\n\\n"
+
+
+
+    alert('{"username":"PKS Power Move Bot","content":"' + message + '"}',freq=alert.freq_once_per_bar_close)
+// // === Telegram Alerts ===
+
+if dayhigh
+    message = "🚀 SELLSIDE CR MOVE ❤️\\n" +
+              "✨ 4H SWEEP TO TODAY high CEATE \\n 1HOR 15M IRL TO ERL\\n" +
+              "📊 PAIR: " + syminfo.ticker + "\\n" +
+              "⏰ TIMEFRAME: 4H\\n" +
+              "🕒 TIME: " + t_str + "\\n" +
+              "📅 DATE: " + d_str + "\\n" +
+              "💎 #todayhighorlowcreated #IRLtoERL" +
+              "nOXX-XX-XX-XX-XX-XX-XX-XX-XX-XX-\\n\\n\\n"
+
+
+
+    alert('{"username":"PKS Power Move Bot","content":"' + message + '"}',freq=alert.freq_once_per_bar_close)
+
+
+
+
+
+
+// // === Telegram Alerts ===
+
+if not Sweep and POWER_BUY_CR
+    message = "🚀 BUYSIDE CR MOVE 💚\\n" +
+              "✨ (IRL → ERL)\n" +
+              "📊 PAIR: " + syminfo.ticker + "\\n" +
+              "⏰ TIMEFRAME: " + tf_display + "\\n" +
+              "🕒 TIME: " + t_str + "\\n" +
+              "📅 DATE: " + d_str + "\\n" +
+              "💎 #powercrt #IRLtoERL" +
+              "nOXX-XX-XX-XX-XX-XX-XX-XX-XX-XX-\\n\\n\\n"
+
+
+
+    alert('{"username":"PKS Power Move Bot","content":"' + message + '"}',freq=alert.freq_once_per_bar_close)
+
+if not Sweep and POWER_SELL_CR
+    message = "⚡ SELLSIDE CR MOVE ❤️\\n" +
+              "🔥 (IRL → ERL)\\n" +
+              "📊 PAIR: " + syminfo.ticker + "\\n" +
+              "⏰ TIMEFRAME: " + tf_display + "\\n" +
+              "🕒 TIME: " + t_str + "\\n" +
+              "📅 DATE: " + d_str + "\\n" +
+              "💎 #powercrt #IRLtoERL" +
+              "nOXX-XX-XX-XX-XX-XX-XX-XX-XX-XX-\\n\\n\\n"
+    alert('{"username":"PKS Power Move Bot","content":"' + message + '"}',freq=alert.freq_once_per_bar_close)
+
+
+if(not Sweep and (POWER_SELL_CR or POWER_BUY_CR))
+    Sweep:=true
+
